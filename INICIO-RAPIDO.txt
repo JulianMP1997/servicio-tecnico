@@ -1,0 +1,33 @@
+TechFix - Servicio Tecnico
+Gestion de ordenes de reparacion (Programacion 3 - Caso 07)
+==========================================================
+
+INICIO RAPIDO
+-------------
+
+1) Iniciar MySQL (y Apache solo si vas a usar http://localhost/servicio-tecnico/).
+
+2) Desde esta carpeta, crear la base de datos y cargar los datos demo:
+       php database/install.php --fresh --seed
+
+3) Levantar el servidor:
+       php -S localhost:8080 router.php
+
+4) Abrir en el navegador:
+       http://localhost:8080/
+
+CREDENCIALES
+------------
+Las credenciales de la base estan en backend/.env.
+Por defecto: usuario "root" y sin contrasena (XAMPP).
+Si tu MySQL usa otra clave, editar backend/.env y volver a ejecutar el paso 2.
+
+CONTENIDO
+---------
+- index.html + assets/       Interfaz (HTML, CSS, JavaScript con Fetch)
+- api/ + backend/            API REST en PHP con Eloquent ORM
+- database/                  Script SQL, instalador y datos demo
+- tests/api_test.php         Pruebas de integracion de la API
+- docs/                      Documentacion de la API y diagrama ER
+
+La documentacion completa esta en README.md
