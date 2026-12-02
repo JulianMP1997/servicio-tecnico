@@ -1302,7 +1302,6 @@ function bindEvents() {
   $('#new-cliente-btn').addEventListener('click', () => openClienteDialog());
   $('#new-equipo-btn').addEventListener('click', () => openEquipoDialog());
   $('#new-orden-btn').addEventListener('click', () => openOrdenDialog());
-  $('#quick-order-btn').addEventListener('click', () => openOrdenDialog());
 
   $('#refresh-btn').addEventListener('click', async (event) => {
     const button = event.currentTarget;
