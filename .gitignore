@@ -1,0 +1,16 @@
+# Dependencias de Composer
+/backend/vendor/
+
+# Configuración local (usar backend/.env.example como plantilla)
+/backend/.env
+
+# Logs y archivos temporales
+*.log
+/backend/storage/logs/*.log
+/storage/*.log
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
