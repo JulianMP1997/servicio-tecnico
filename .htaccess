@@ -1,0 +1,7 @@
+# Bloquea el acceso directo a archivos internos del proyecto.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(?:backend|database|tests|storage)(?:/|$) - [F,L]
+</IfModule>

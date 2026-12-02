@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sistema de gestión de clientes, equipos y órdenes de reparación para un servicio técnico.">
+  <title>TechFix · Gestión de reparaciones</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Cpath d='M41.5 20.5a9 9 0 0 0-11.8 11.8L18 44l2 2 11.7-11.7a9 9 0 0 0 11.8-11.8l-5.4 5.4-4.6-1.4-1.4-4.6 5.4-5.4Z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.7-.7-2.6 2.4-2.4Z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>TechFix</strong>
+          <span>Servicio técnico</span>
+        </div>
+      </div>
+
+      <div class="sidebar-label">Gestión</div>
+      <nav class="nav" aria-label="Navegación principal">
+        <a class="nav-link" href="#/panel" data-route="panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Panel</span>
+        </a>
+        <a class="nav-link" href="#/clientes" data-route="clientes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Clientes</span>
+        </a>
+        <a class="nav-link" href="#/equipos" data-route="equipos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span>Equipos</span>
+        </a>
+        <a class="nav-link" href="#/ordenes" data-route="ordenes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>
+          <span>Órdenes</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="sidebar-note-title">Reglas del sistema</span>
+        <p>Un equipo solo puede tener una orden abierta. Las órdenes finalizadas no se reabren.</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <span class="connection-dot" id="connection-dot" aria-hidden="true"></span>
+        <div>
+          <span id="connection-text">Conectando…</span>
+          <small id="today-label"></small>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menú">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+
+        <div class="page-heading">
+          <span class="eyebrow" id="page-eyebrow">Servicio técnico</span>
+          <h1 id="page-title">Panel general</h1>
+          <p id="page-subtitle">Resumen de la actividad del taller.</p>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="refresh-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            <span class="hide-sm">Actualizar</span>
+          </button>
+          <button class="btn btn-primary" id="quick-order-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nueva orden
+          </button>
+        </div>
+      </header>
+
+      <div id="global-alert" class="alert hidden" role="alert"></div>
+
+      <!-- ============================ PANEL ============================ -->
+      <section class="view" id="view-panel">
+        <div class="stats-grid">
+          <article class="stat-card">
+            <div class="stat-icon icon-indigo">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+            </div>
+            <div>
+              <span class="stat-label">Clientes</span>
+              <strong class="stat-value" id="stat-clientes">—</strong>
+              <small class="stat-sub">registrados en el sistema</small>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-icon icon-cyan">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            </div>
+            <div>
+              <span class="stat-label">Equipos</span>
+              <strong class="stat-value" id="stat-equipos">—</strong>
+              <small class="stat-sub">en cartera del taller</small>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-icon icon-amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <div>
+              <span class="stat-label">Órdenes abiertas</span>
+              <strong class="stat-value" id="stat-abiertas">—</strong>
+              <small class="stat-sub">pendientes o en proceso</small>
+            </div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-icon icon-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <div>
+              <span class="stat-label">Finalizadas</span>
+              <strong class="stat-value" id="stat-finalizadas">—</strong>
+              <small class="stat-sub">reparaciones completadas</small>
+            </div>
+          </article>
+        </div>
+
+        <div class="panel-grid">
+          <article class="card card-wide">
+            <div class="card-header">
+              <div>
+                <h2>Órdenes recientes</h2>
+                <p>Últimos ingresos registrados en el taller.</p>
+              </div>
+              <a href="#/ordenes" class="link">Ver todas</a>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Orden</th>
+                    <th>Equipo</th>
+                    <th>Cliente</th>
+                    <th>Estado</th>
+                    <th>Ingreso</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-orders-body">
+                  <tr><td colspan="5" class="loading-cell">Cargando órdenes…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Estado del taller</h2>
+                <p>Distribución de órdenes.</p>
+              </div>
+            </div>
+            <div class="donut-wrap">
+              <div class="donut" id="estado-donut" role="img" aria-label="Distribución de órdenes por estado">
+                <div class="donut-center">
+                  <strong id="donut-total">0</strong>
+                  <span>órdenes</span>
+                </div>
+              </div>
+              <div class="legend" id="estado-legend"></div>
+            </div>
+            <div class="mini-metric">
+              <span>Equipos con orden abierta</span>
+              <strong id="stat-equipos-ocupados">0</strong>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================ CLIENTES ============================ -->
+      <section class="view hidden" id="view-clientes">
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="clientes-search" type="search" placeholder="Buscar por nombre, email o teléfono…" autocomplete="off" aria-label="Buscar clientes">
+          </div>
+          <button class="btn btn-primary" id="new-cliente-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nuevo cliente
+          </button>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Teléfono</th>
+                  <th>Equipos</th>
+                  <th>Órdenes abiertas</th>
+                  <th>Registrado</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="clientes-body">
+                <tr><td colspan="6" class="loading-cell">Cargando clientes…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="clientes-count">0 clientes</span></div>
+        </div>
+      </section>
+
+      <!-- ============================ EQUIPOS ============================ -->
+      <section class="view hidden" id="view-equipos">
+        <div class="toolbar toolbar-wrap">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="equipos-search" type="search" placeholder="Buscar por marca, modelo, serie o cliente…" autocomplete="off" aria-label="Buscar equipos">
+          </div>
+          <select id="equipos-cliente-filter" class="select-control" aria-label="Filtrar equipos por cliente">
+            <option value="">Todos los clientes</option>
+          </select>
+          <button class="btn btn-primary" id="new-equipo-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nuevo equipo
+          </button>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Equipo</th>
+                  <th>N° de serie</th>
+                  <th>Cliente</th>
+                  <th>Orden actual</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="equipos-body">
+                <tr><td colspan="5" class="loading-cell">Cargando equipos…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="equipos-count">0 equipos</span></div>
+        </div>
+      </section>
+
+      <!-- ============================ ÓRDENES ============================ -->
+      <section class="view hidden" id="view-ordenes">
+        <div class="toolbar toolbar-wrap">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="ordenes-search" type="search" placeholder="Buscar por cliente, equipo, serie o problema…" autocomplete="off" aria-label="Buscar órdenes">
+          </div>
+          <select id="ordenes-estado-filter" class="select-control" aria-label="Filtrar órdenes por estado">
+            <option value="">Todos los estados</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="en_proceso">En proceso</option>
+            <option value="finalizada">Finalizada</option>
+          </select>
+          <select id="ordenes-cliente-filter" class="select-control" aria-label="Filtrar órdenes por cliente">
+            <option value="">Todos los clientes</option>
+          </select>
+          <button class="btn btn-primary" id="new-orden-btn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nueva orden
+          </button>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Orden</th>
+                  <th>Equipo / cliente</th>
+                  <th>Ingreso</th>
+                  <th>Estado</th>
+                  <th>Diagnóstico</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="ordenes-body">
+                <tr><td colspan="6" class="loading-cell">Cargando órdenes…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer"><span id="ordenes-count">0 órdenes</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ============================ MODAL CLIENTE ============================ -->
+  <dialog id="cliente-dialog" class="modal">
+    <form id="cliente-form" novalidate>
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">Ficha de cliente</span>
+          <h2 id="cliente-dialog-title">Nuevo cliente</h2>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="cliente-id" name="id">
+        <div class="field">
+          <label for="cliente-nombre">Nombre y apellido <span class="req">*</span></label>
+          <input id="cliente-nombre" name="nombre" type="text" maxlength="120" placeholder="Ej. María González" autocomplete="name" required>
+          <p class="field-error" data-error-for="nombre"></p>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="cliente-email">Email <span class="req">*</span></label>
+            <input id="cliente-email" name="email" type="email" maxlength="150" placeholder="cliente@email.com" autocomplete="email" required>
+            <p class="field-error" data-error-for="email"></p>
+          </div>
+          <div class="field">
+            <label for="cliente-telefono">Teléfono <span class="req">*</span></label>
+            <input id="cliente-telefono" name="telefono" type="tel" maxlength="30" placeholder="+54 11 5555-0000" autocomplete="tel" required>
+            <p class="field-error" data-error-for="telefono"></p>
+          </div>
+        </div>
+        <div class="form-alert hidden" id="cliente-form-alert" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Cancelar</button>
+        <button class="btn btn-primary" type="submit" id="cliente-submit">Guardar cliente</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============================ MODAL EQUIPO ============================ -->
+  <dialog id="equipo-dialog" class="modal">
+    <form id="equipo-form" novalidate>
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">Ficha técnica</span>
+          <h2 id="equipo-dialog-title">Nuevo equipo</h2>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="equipo-id" name="id">
+        <div class="field">
+          <label for="equipo-cliente">Cliente propietario <span class="req">*</span></label>
+          <select id="equipo-cliente" name="cliente_id" required>
+            <option value="">Seleccioná un cliente…</option>
+          </select>
+          <p class="field-error" data-error-for="cliente_id"></p>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="equipo-tipo">Tipo de equipo <span class="req">*</span></label>
+            <select id="equipo-tipo" name="tipo" required>
+              <option value="">Seleccioná…</option>
+              <option>Notebook</option>
+              <option>PC de escritorio</option>
+              <option>Impresora</option>
+              <option>Celular</option>
+              <option>Tablet</option>
+              <option>Consola</option>
+              <option>Monitor</option>
+              <option>Otro</option>
+            </select>
+            <p class="field-error" data-error-for="tipo"></p>
+          </div>
+          <div class="field">
+            <label for="equipo-marca">Marca <span class="req">*</span></label>
+            <input id="equipo-marca" name="marca" type="text" maxlength="80" placeholder="Ej. Lenovo" required>
+            <p class="field-error" data-error-for="marca"></p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="equipo-modelo">Modelo <span class="req">*</span></label>
+            <input id="equipo-modelo" name="modelo" type="text" maxlength="80" placeholder="Ej. IdeaPad 3" required>
+            <p class="field-error" data-error-for="modelo"></p>
+          </div>
+          <div class="field">
+            <label for="equipo-serie">Número de serie <span class="req">*</span></label>
+            <input id="equipo-serie" name="numero_serie" type="text" maxlength="100" placeholder="Ej. LNV-IP3-2024-001" required>
+            <p class="field-error" data-error-for="numero_serie"></p>
+          </div>
+        </div>
+        <div class="form-alert hidden" id="equipo-form-alert" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Cancelar</button>
+        <button class="btn btn-primary" type="submit" id="equipo-submit">Guardar equipo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============================ MODAL ORDEN ============================ -->
+  <dialog id="orden-dialog" class="modal modal-lg">
+    <form id="orden-form" novalidate>
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">Ingreso al taller</span>
+          <h2>Nueva orden de reparación</h2>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="orden-equipo">Equipo <span class="req">*</span></label>
+          <select id="orden-equipo" name="equipo_id" required>
+            <option value="">Seleccioná un equipo…</option>
+          </select>
+          <p class="field-hint">Los equipos con una orden abierta aparecen deshabilitados.</p>
+          <p class="field-error" data-error-for="equipo_id"></p>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="orden-fecha">Fecha de ingreso <span class="req">*</span></label>
+            <input id="orden-fecha" name="fecha_ingreso" type="date" required>
+            <p class="field-error" data-error-for="fecha_ingreso"></p>
+          </div>
+          <div class="field">
+            <label for="orden-estado">Estado inicial</label>
+            <select id="orden-estado" name="estado">
+              <option value="pendiente">Pendiente</option>
+              <option value="en_proceso">En proceso</option>
+            </select>
+            <p class="field-error" data-error-for="estado"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="orden-descripcion">Descripción del problema <span class="req">*</span></label>
+          <textarea id="orden-descripcion" name="descripcion_problema" rows="4" maxlength="2000" placeholder="Detallá el problema informado por el cliente, síntomas y condiciones de ingreso…" required></textarea>
+          <div class="field-meta"><span class="field-error" data-error-for="descripcion_problema"></span><span class="char-count" data-count-for="descripcion_problema">0 / 2000</span></div>
+        </div>
+        <div class="field">
+          <label for="orden-diagnostico">Diagnóstico inicial <span class="optional">(opcional)</span></label>
+          <textarea id="orden-diagnostico" name="diagnostico" rows="3" maxlength="2000" placeholder="Podés completarlo más adelante desde la gestión de la orden."></textarea>
+          <div class="field-meta"><span class="field-error" data-error-for="diagnostico"></span><span class="char-count" data-count-for="diagnostico">0 / 2000</span></div>
+        </div>
+        <div class="form-alert hidden" id="orden-form-alert" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Cancelar</button>
+        <button class="btn btn-primary" type="submit" id="orden-submit">Crear orden</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ============================ MODAL GESTIÓN ============================ -->
+  <dialog id="gestion-dialog" class="modal modal-lg">
+    <form id="gestion-form" novalidate>
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow" id="gestion-codigo">Orden</span>
+          <h2 id="gestion-titulo">Gestión de la orden</h2>
+        </div>
+        <button class="icon-btn modal-close" type="button" data-close-dialog aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="gestion-id">
+        <div class="detail-grid">
+          <div class="detail-item">
+            <span>Equipo</span>
+            <strong id="gestion-equipo">—</strong>
+          </div>
+          <div class="detail-item">
+            <span>Cliente</span>
+            <strong id="gestion-cliente">—</strong>
+          </div>
+          <div class="detail-item">
+            <span>Fecha de ingreso</span>
+            <strong id="gestion-fecha">—</strong>
+          </div>
+          <div class="detail-item">
+            <span>Finalización</span>
+            <strong id="gestion-finalizacion">—</strong>
+          </div>
+        </div>
+
+        <div class="problem-box">
+          <span>Problema informado</span>
+          <p id="gestion-problema">—</p>
+        </div>
+
+        <div class="alert alert-warning hidden" id="gestion-alerta" role="status"></div>
+
+        <div class="field">
+          <label for="gestion-estado">Estado de la orden</label>
+          <select id="gestion-estado" name="estado">
+            <option value="pendiente">Pendiente</option>
+            <option value="en_proceso">En proceso</option>
+            <option value="finalizada">Finalizada</option>
+          </select>
+          <p class="field-error" data-error-for="estado"></p>
+        </div>
+
+        <div class="field">
+          <label for="gestion-diagnostico">Diagnóstico técnico</label>
+          <textarea id="gestion-diagnostico" name="diagnostico" rows="5" maxlength="2000" placeholder="Registrá el diagnóstico, las tareas realizadas y las piezas reemplazadas…"></textarea>
+          <div class="field-meta"><span class="field-error" data-error-for="diagnostico"></span><span class="char-count" data-count-for="diagnostico">0 / 2000</span></div>
+        </div>
+
+        <div class="form-alert hidden" id="gestion-form-alert" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" type="button" data-close-dialog>Cancelar</button>
+        <button class="btn btn-primary" type="submit" id="gestion-submit">Guardar cambios</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
