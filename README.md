@@ -77,9 +77,10 @@ servicio-tecnico/
 │       ├── Http/              # Request, Response, Router
 │       └── Exceptions/        # HTTP 404/409/422/500
 ├── database/
-│   ├── schema.sql
-│   ├── install.php
-│   └── seed.php
+│   ├── crear_base.sql         # Script SQL autónomo (base + tablas + trigger)
+│   ├── schema.sql             # Tablas (usado por el instalador)
+│   ├── install.php            # Instalador por línea de comandos
+│   └── seed.php               # Datos de demostración
 ├── tests/api_test.php
 └── docs/
     ├── API.md
@@ -113,6 +114,26 @@ php -S localhost:8080 router.php
 Abrir: **http://localhost:8080/**
 
 El instalador crea la base `servicio_tecnico_db`, las tablas, el trigger de protección y datos de demostración (5 clientes, 6 equipos y 7 órdenes).
+
+### Script SQL de creación de la base de datos
+
+Además del instalador en PHP, el proyecto incluye **`database/crear_base.sql`**: un script SQL autónomo que crea la base `servicio_tecnico_db`, las tres tablas, los índices, las claves foráneas y el trigger de protección.
+
+Se puede ejecutar con el cliente `mysql`:
+
+```bash
+mysql -u root -p < database/crear_base.sql
+```
+
+O pegar su contenido completo en la pestaña **SQL** de phpMyAdmin.
+
+Después, para cargar los datos de demostración:
+
+```bash
+php database/install.php --seed
+```
+
+> `php database/install.php` es la vía recomendada porque crea todo y carga la demo en un solo paso. El script `crear_base.sql` permite crear la estructura manualmente o revisarla como parte de la entrega.
 
 ### Instalación con Apache / XAMPP
 
@@ -399,8 +420,8 @@ Resultado de la última ejecución: **54/54 pruebas correctas**.
 
 - **Materia**: Programación 3
 - **Caso**: 07 — Gestión de órdenes de reparación
-- **Alumno/a**: _[completar]_
-- **Legajo**: _[completar]_
+- **Alumno/a**: PRETZ JULIAN MAXIMILIANO
+- **Legajo**: 18385
 - **Fecha de entrega**: 08/12/2026
 
 ---
