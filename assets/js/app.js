@@ -639,14 +639,6 @@ function refreshSelects() {
     .map((cliente) => `<option value="${cliente.id}">${escapeHtml(cliente.nombre)}</option>`)
     .join('');
 
-  const filterEquipos = $('#equipos-cliente-filter');
-  const filterEquiposValue = filterEquipos.value;
-  filterEquipos.innerHTML = `<option value="">Todos los clientes</option>${clienteOptions}`;
-
-  if (Array.from(filterEquipos.options).some((option) => option.value === filterEquiposValue)) {
-    filterEquipos.value = filterEquiposValue;
-  }
-
   const formCliente = $('#equipo-cliente');
   const formClienteValue = formCliente.value;
   formCliente.innerHTML = `<option value="">Seleccioná un cliente…</option>${clienteOptions}`;
@@ -745,15 +737,10 @@ async function loadClientes() {
 async function loadEquipos() {
   const requestId = ++state.seq.equipos;
   const search = $('#equipos-search').value.trim();
-  const clienteId = $('#equipos-cliente-filter').value;
   const params = new URLSearchParams();
 
   if (search) {
     params.set('search', search);
-  }
-
-  if (clienteId) {
-    params.set('cliente_id', clienteId);
   }
 
   setTableLoading('#equipos-body', 5, 'Cargando equipos…');
@@ -1329,7 +1316,6 @@ function bindEvents() {
   const ordenesSearch = $('#ordenes-search');
   ordenesSearch.addEventListener('input', debounce(() => loadOrdenes(), 280));
 
-  $('#equipos-cliente-filter').addEventListener('change', () => loadEquipos());
   $('#ordenes-estado-filter').addEventListener('change', () => loadOrdenes());
   $('#ordenes-cliente-filter').addEventListener('input', debounce(() => loadOrdenes(), 280));
 
@@ -1352,7 +1338,10 @@ function bindEvents() {
     }
 
     if (button.dataset.action === 'ver-equipos') {
-      $('#equipos-cliente-filter').value = String(id);
+      const cliente = state.clientes.find((item) => item.id === id)
+        || state.catalogs.clientes.find((item) => item.id === id);
+
+      $('#equipos-search').value = cliente ? cliente.nombre : '';
       goToRoute('equipos');
     }
   });
