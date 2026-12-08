@@ -25,6 +25,7 @@ final class OrdenController
             'search' => $request->query('search'),
             'estado' => $request->query('estado'),
             'cliente_id' => $request->query('cliente_id'),
+            'cliente' => $request->query('cliente'),
             'abiertas' => $request->query('abiertas'),
         ]);
 

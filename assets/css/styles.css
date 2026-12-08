@@ -898,6 +898,27 @@ svg {
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
 }
 
+.filter-input {
+  height: 41px;
+  min-width: 180px;
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.filter-input::placeholder {
+  color: #94a3b8;
+}
+
+.filter-input:focus {
+  border-color: #a5b4fc;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
 /* ============================== Donut / leyenda ============================== */
 
 .donut-wrap {
@@ -1537,7 +1558,8 @@ svg {
     max-width: none;
   }
 
-  .select-control {
+  .select-control,
+  .filter-input {
     flex: 1;
     min-width: 0;
   }

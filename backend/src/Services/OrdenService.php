@@ -27,6 +27,7 @@ final class OrdenService
         $search = Sanitizer::text($filters['search'] ?? null);
         $estado = Sanitizer::text($filters['estado'] ?? null);
         $clienteId = Sanitizer::integer($filters['cliente_id'] ?? null);
+        $clienteTexto = Sanitizer::text($filters['cliente'] ?? null);
         $soloAbiertas = (string) ($filters['abiertas'] ?? '') === '1';
 
         if ($estado !== null && $estado !== '' && !EstadoOrden::isValid($estado)) {
@@ -48,6 +49,14 @@ final class OrdenService
         if ($clienteId !== null) {
             $query->whereHas('equipo', function ($equipo) use ($clienteId): void {
                 $equipo->where('cliente_id', $clienteId);
+            });
+        }
+
+        if ($clienteTexto !== null && $clienteTexto !== '') {
+            $query->whereHas('equipo', function ($equipo) use ($clienteTexto): void {
+                $equipo->whereHas('cliente', function ($cliente) use ($clienteTexto): void {
+                    $cliente->where('nombre', 'like', '%' . $clienteTexto . '%');
+                });
             });
         }
 

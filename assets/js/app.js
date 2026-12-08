@@ -647,14 +647,6 @@ function refreshSelects() {
     filterEquipos.value = filterEquiposValue;
   }
 
-  const filterOrdenes = $('#ordenes-cliente-filter');
-  const filterOrdenesValue = filterOrdenes.value;
-  filterOrdenes.innerHTML = `<option value="">Todos los clientes</option>${clienteOptions}`;
-
-  if (Array.from(filterOrdenes.options).some((option) => option.value === filterOrdenesValue)) {
-    filterOrdenes.value = filterOrdenesValue;
-  }
-
   const formCliente = $('#equipo-cliente');
   const formClienteValue = formCliente.value;
   formCliente.innerHTML = `<option value="">Seleccioná un cliente…</option>${clienteOptions}`;
@@ -793,7 +785,7 @@ async function loadOrdenes() {
   const requestId = ++state.seq.ordenes;
   const search = $('#ordenes-search').value.trim();
   const estado = $('#ordenes-estado-filter').value;
-  const clienteId = $('#ordenes-cliente-filter').value;
+  const cliente = $('#ordenes-cliente-filter').value.trim();
   const params = new URLSearchParams();
 
   if (search) {
@@ -804,8 +796,8 @@ async function loadOrdenes() {
     params.set('estado', estado);
   }
 
-  if (clienteId) {
-    params.set('cliente_id', clienteId);
+  if (cliente) {
+    params.set('cliente', cliente);
   }
 
   setTableLoading('#ordenes-body', 6, 'Cargando órdenes…');
@@ -1339,7 +1331,7 @@ function bindEvents() {
 
   $('#equipos-cliente-filter').addEventListener('change', () => loadEquipos());
   $('#ordenes-estado-filter').addEventListener('change', () => loadOrdenes());
-  $('#ordenes-cliente-filter').addEventListener('change', () => loadOrdenes());
+  $('#ordenes-cliente-filter').addEventListener('input', debounce(() => loadOrdenes(), 280));
 
   $('#clientes-body').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');

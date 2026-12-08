@@ -289,6 +289,7 @@ Parámetros opcionales:
 | `search` | string | Busca por problema, diagnóstico, equipo, serie o cliente |
 | `estado` | enum | `pendiente`, `en_proceso` o `finalizada` |
 | `cliente_id` | integer | Filtra por cliente propietario del equipo |
+| `cliente` | string | Filtra por nombre de cliente (búsqueda parcial, sin distinguir mayúsculas) |
 | `abiertas` | `1` | Solo órdenes abiertas |
 
 **Respuesta `200`**

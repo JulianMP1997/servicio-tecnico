@@ -324,7 +324,7 @@ Formato de error:
 | `GET` | `/equipos/{id}` | Equipo + historial de órdenes |
 | `PUT/PATCH` | `/equipos/{id}` | Actualiza un equipo |
 | `DELETE` | `/equipos/{id}` | Elimina si no tiene órdenes |
-| `GET` | `/ordenes?search=&estado=&cliente_id=&abiertas=1` | Lista/filtra órdenes |
+| `GET` | `/ordenes?search=&estado=&cliente_id=&cliente=&abiertas=1` | Lista/filtra órdenes |
 | `POST` | `/ordenes` | Crea una orden |
 | `GET` | `/ordenes/{id}` | Detalle de una orden |
 | `PUT/PATCH` | `/ordenes/{id}` | Actualiza diagnóstico y estado |
