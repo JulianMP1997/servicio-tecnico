@@ -6,6 +6,11 @@ namespace App\Exceptions;
 
 /**
  * Conflicto con una regla de negocio (HTTP 409).
+ *
+ * Ejemplos:
+ *   - Borrar un cliente que tiene equipos.
+ *   - Crear una segunda orden abierta para el mismo equipo.
+ *   - Reabrir una orden finalizada.
  */
 class ConflictException extends HttpException
 {

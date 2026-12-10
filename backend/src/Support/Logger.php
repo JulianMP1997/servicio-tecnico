@@ -6,10 +6,17 @@ namespace App\Support;
 
 use Throwable;
 
+/**
+ * Registro de errores no controlados en backend/storage/logs/app.log.
+ *
+ * Se usa desde el manejador global de api/index.php. No reemplaza al
+ * visor de errores de PHP: es un archivo de texto simple y apendable.
+ */
 final class Logger
 {
     public static function error(Throwable $e): void
     {
+        // dirname(__DIR__, 2) sube desde src/Support hasta backend/.
         $directory = dirname(__DIR__, 2) . '/storage/logs';
 
         if (!is_dir($directory)) {

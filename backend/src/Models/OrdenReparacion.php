@@ -10,6 +10,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Modelo Eloquent de la tabla `ordenes_reparacion`.
+ *
+ * Reglas de negocio representadas en el modelo:
+ *   - Una orden finalizada es terminal (no se reabre).
+ *   - El código legible (ORD-0001) se calcula, no se guarda.
+ */
 class OrdenReparacion extends Model
 {
     protected $table = 'ordenes_reparacion';
@@ -23,11 +30,13 @@ class OrdenReparacion extends Model
         'fecha_finalizacion',
     ];
 
+    // Convierte automáticamente las columnas de fecha a objetos Carbon.
     protected $casts = [
         'fecha_ingreso' => 'date:Y-m-d',
         'fecha_finalizacion' => 'datetime',
     ];
 
+    // Agrega el atributo calculado `codigo` al serializar el modelo.
     protected $appends = ['codigo'];
 
     /**
@@ -54,26 +63,34 @@ class OrdenReparacion extends Model
         });
     }
 
+    /** Equipo al que pertenece la orden. */
     public function equipo(): BelongsTo
     {
         return $this->belongsTo(Equipo::class, 'equipo_id');
     }
 
+    /** Scope reutilizable: OrdenReparacion::abiertas()->get(). */
     public function scopeAbiertas(Builder $query): Builder
     {
         return $query->whereIn('estado', EstadoOrden::ABIERTOS);
     }
 
+    /** Scope reutilizable: OrdenReparacion::finalizadas()->get(). */
     public function scopeFinalizadas(Builder $query): Builder
     {
         return $query->where('estado', EstadoOrden::FINALIZADA);
     }
 
+    /** Atajo de lectura para preguntar si la orden ya terminó. */
     public function estaFinalizada(): bool
     {
         return $this->estado === EstadoOrden::FINALIZADA;
     }
 
+    /**
+     * Código legible derivado del id: 1 -> ORD-0001.
+     * No existe como columna; se genera al vuelo.
+     */
     public function getCodigoAttribute(): string
     {
         return 'ORD-' . str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);

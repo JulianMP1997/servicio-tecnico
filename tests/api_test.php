@@ -15,6 +15,18 @@ declare(strict_types=1);
  *
  * Las pruebas crean datos propios. Para dejar la demo limpia, volver a
  * ejecutar: php database/install.php --fresh --seed
+ *
+ * Cómo leer este archivo:
+ *   - request()      ejecuta una petición HTTP y devuelve status + body.
+ *   - expectStatus() comprueba el código HTTP esperado.
+ *   - check()        comprueba una condición cualquiera.
+ *   - data()         extrae el bloque `data` del envelope.
+ *   - errors()       extrae los errores por campo.
+ *
+ * Para agregar una prueba:
+ *   $r = request('POST', '/clientes', [...]);
+ *   expectStatus('POST /clientes responde 201', $r, 201);
+ *   check('El cliente trae id', (data($r)['id'] ?? 0) > 0);
  */
 
 $baseUrl = rtrim($argv[1] ?? 'http://localhost:8080/api', '/');
@@ -22,6 +34,9 @@ $passed = 0;
 $failed = 0;
 
 /**
+ * Ejecuta una petición HTTP contra la API y devuelve la respuesta cruda.
+ * No lanza excepciones: los tests deciden qué esperar.
+ *
  * @return array{status:int, body:?array, raw:string, error:string}
  */
 function request(string $method, string $path, ?array $body = null, ?string $rawBody = null): array
@@ -61,6 +76,7 @@ function request(string $method, string $path, ?array $body = null, ?string $raw
     ];
 }
 
+/** Registra el resultado de una comprobación y actualiza los contadores. */
 function check(string $name, bool $condition, string $detail = ''): void
 {
     global $passed, $failed;
@@ -76,6 +92,7 @@ function check(string $name, bool $condition, string $detail = ''): void
     echo "[FAIL] {$name}" . ($detail !== '' ? " -> {$detail}" : '') . "\n";
 }
 
+/** Comprueba que la respuesta tenga el código HTTP esperado. */
 function expectStatus(string $name, array $response, int $expected): void
 {
     check(
@@ -85,11 +102,13 @@ function expectStatus(string $name, array $response, int $expected): void
     );
 }
 
+/** Contenido de `data` en una respuesta exitosa. */
 function data(array $response): mixed
 {
     return $response['body']['data'] ?? null;
 }
 
+/** Errores por campo de una respuesta 422/409. */
 function errors(array $response): array
 {
     return $response['body']['errors'] ?? [];

@@ -10,6 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * Modelo Eloquent de la tabla `equipos`.
+ *
+ * Cada equipo pertenece a un cliente y puede tener muchas órdenes,
+ * pero solo una abierta a la vez (regla validada en OrdenService y en
+ * el índice único de la base).
+ */
 class Equipo extends Model
 {
     protected $table = 'equipos';
@@ -22,11 +29,13 @@ class Equipo extends Model
         'numero_serie',
     ];
 
+    /** Dueño del equipo. */
     public function cliente(): BelongsTo
     {
         return $this->belongsTo(Cliente::class, 'cliente_id');
     }
 
+    /** Historial completo de órdenes del equipo. */
     public function ordenes(): HasMany
     {
         return $this->hasMany(OrdenReparacion::class, 'equipo_id');

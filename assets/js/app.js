@@ -1,16 +1,53 @@
 'use strict';
 
 /* =====================================================================
-   TechFix · Lógica del frontend
-   Consume la API REST con Fetch y mantiene el estado de la interfaz.
+   TechFix · Lógica del frontend (SPA sin framework)
+   =====================================================================
+
+   MAPA DEL ARCHIVO (todo está en este único archivo, en este orden):
+
+     1. Constantes y estado ....... ESTADOS, ROUTE_META, state
+     2. Utilidades ................ $, escapeHtml, fechas, badges
+     3. Feedback ................. toast, alertas, estados de tabla
+     4. Formularios .............. errores por campo, loading, validaciones
+     5. Diálogos ................. abrir/cerrar y precargar modales
+     6. Selects .................. combos de cliente y equipo
+     7. Carga de datos ........... llamadas a la API (load...)
+     8. Render ................... dibujan las tablas y el panel
+     9. Navegación ............... rutas por hash (#/panel, #/clientes...)
+    10. Envíos ................... submit de cada formulario
+    11. Eventos .................. bindEvents(): clicks, inputs, submits
+    12. Inicio ................... init(): arranque de la aplicación
+
+   CÓMO AGREGAR UNA ACCIÓN POR FILA (ej. Eliminar):
+     a) Agregar el <button data-action="mi-accion" data-id="..."> en el
+        render de la tabla correspondiente (renderClientes/Equipos/Ordenes).
+     b) Escuchar el click en bindEvents(), dentro del listener del tbody:
+        if (button.dataset.action === 'mi-accion') { miFuncion(id); }
+     c) Crear la función async que llama a la API y recarga:
+        await api.delete(...); await loadCatalogs(false); await loadRoute(state.route);
+     d) Manejar el error con un toast (y mirar error.status si es 409).
+
+   CÓMO AGREGAR UN CAMPO A UN FORMULARIO:
+     index.html (input + data-error-for) -> open...Dialog (precargar) ->
+     submit... (leer y enviar) -> validate... (regla local) -> backend.
    ===================================================================== */
 
+/*
+ * Catálogo visual de estados.
+ * `badge` es la clase CSS y `color` se usa en el gráfico de torta.
+ * Debe coincidir con App\Support\EstadoOrden del backend.
+ */
 const ESTADOS = {
   pendiente: { label: 'Pendiente', badge: 'badge-pendiente', color: '#f59e0b' },
   en_proceso: { label: 'En proceso', badge: 'badge-en_proceso', color: '#0ea5e9' },
   finalizada: { label: 'Finalizada', badge: 'badge-finalizada', color: '#10b981' },
 };
 
+/*
+ * Metadatos de cada vista: título, bajada y subtítulo.
+ * La clave coincide con la ruta del hash (#/panel, #/clientes, ...).
+ */
 const ROUTE_META = {
   panel: {
     title: 'Panel general',
@@ -34,6 +71,14 @@ const ROUTE_META = {
   },
 };
 
+/*
+ * Estado en memoria de la SPA.
+ *
+ * No hay store global: este objeto es la única fuente de verdad.
+ * - catalogs: listas completas para los <select>.
+ * - clientes/equipos/ordenes: datos de la vista actual (pueden estar filtrados).
+ * - seq: contadores para descartar respuestas viejas (ver loadClientes).
+ */
 const state = {
   route: 'panel',
   catalogs: { clientes: [], equipos: [] },
@@ -47,9 +92,14 @@ const state = {
 
 /* ============================== Utilidades ============================== */
 
+// Atajos de selección: $('.clase') y $$('.clase') (todos).
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
+/**
+ * Escapa texto antes de inyectarlo con innerHTML.
+ * Es la defensa contra XSS: todo dato que venga de la API pasa por acá.
+ */
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',
@@ -60,6 +110,10 @@ function escapeHtml(value) {
   }[character]));
 }
 
+/**
+ * Retrasa la ejecución hasta que el usuario deja de escribir.
+ * Se usa en los buscadores para no disparar una petición por tecla.
+ */
 function debounce(callback, wait = 280) {
   let timer = null;
 
@@ -69,6 +123,7 @@ function debounce(callback, wait = 280) {
   };
 }
 
+/** Fecha de hoy en formato AAAA-MM-DD, respetando la zona horaria local. */
 function todayISO() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
@@ -76,6 +131,11 @@ function todayISO() {
   return local.toISOString().slice(0, 10);
 }
 
+/**
+ * Convierte 'AAAA-MM-DD' en Date local.
+ * Se arma con new Date(año, mes, día) para evitar el desfase de zona
+ * que produce new Date('AAAA-MM-DD') (lo interpreta como UTC).
+ */
 function parseDateOnly(value) {
   if (!value) {
     return null;
@@ -92,6 +152,7 @@ function parseDateOnly(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Fecha corta para tablas: "10 dic 2026". */
 function formatDate(value) {
   const date = parseDateOnly(value);
 
@@ -106,6 +167,7 @@ function formatDate(value) {
   }).format(date).replace('.', '');
 }
 
+/** Fecha y hora para el detalle de una orden finalizada. */
 function formatDateTime(value) {
   if (!value) {
     return '—';
@@ -130,18 +192,21 @@ function formatNumber(value) {
   return new Intl.NumberFormat('es-AR').format(Number(value) || 0);
 }
 
+/** Iniciales para el avatar: "María González" -> "MG". */
 function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
 
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
 }
 
+/** Devuelve el <span class="badge"> del estado, con color según ESTADOS. */
 function estadoBadge(estado) {
   const meta = ESTADOS[estado] || { label: estado || '—', badge: 'badge-neutral' };
 
   return `<span class="badge ${meta.badge}">${escapeHtml(meta.label)}</span>`;
 }
 
+/** Recorta textos largos (diagnósticos) para que no rompan la tabla. */
 function truncate(value, max = 110) {
   const text = String(value || '').trim();
 
@@ -150,6 +215,7 @@ function truncate(value, max = 110) {
 
 /* ============================== Feedback ============================== */
 
+/** Pinta el indicador de conexión del encabezado (online/offline/conectando). */
 function setConnection(status, text = null) {
   const dot = $('#connection-dot');
   const label = $('#connection-text');
@@ -167,6 +233,11 @@ function setConnection(status, text = null) {
   }
 }
 
+/**
+ * Notificación flotante.
+ * @param {string} message texto a mostrar
+ * @param {'success'|'error'|'warning'|'info'} type color e ícono
+ */
 function toast(message, type = 'info', title = null) {
   const container = $('#toast-container');
   const titles = {
@@ -202,6 +273,7 @@ function toast(message, type = 'info', title = null) {
   window.setTimeout(remove, 4800);
 }
 
+/** Alerta general arriba del contenido (errores de carga del panel). */
 function showGlobalError(message) {
   const alert = $('#global-alert');
   alert.textContent = message;
@@ -209,12 +281,18 @@ function showGlobalError(message) {
   alert.classList.remove('hidden');
 }
 
+/** Oculta la alerta general cuando la carga vuelve a funcionar. */
 function hideGlobalError() {
   const alert = $('#global-alert');
   alert.classList.add('hidden');
   alert.textContent = '';
 }
 
+/**
+ * Muestra una fila de "Cargando..." dentro de una tabla.
+ * @param {string} selector tbody destino, ej. '#clientes-body'
+ * @param {number} colspan columnas de la tabla
+ */
 function setTableLoading(selector, colspan, text) {
   const body = $(selector);
 
@@ -231,6 +309,7 @@ function setTableLoading(selector, colspan, text) {
   `;
 }
 
+/** Muestra un estado de error dentro de una tabla (falló la API). */
 function setTableError(selector, colspan, message) {
   const body = $(selector);
 
@@ -250,6 +329,7 @@ function setTableError(selector, colspan, message) {
   `;
 }
 
+/** Fila de tabla vacía, con título y explicación. */
 function emptyRow(colspan, title, subtitle) {
   return `
     <tr>
@@ -265,6 +345,10 @@ function emptyRow(colspan, title, subtitle) {
 
 /* ============================== Formularios ============================== */
 
+/**
+ * Limpia los mensajes de error de un formulario.
+ * Los errores por campo se pintan en elementos [data-error-for="campo"].
+ */
 function clearFormErrors(form) {
   $$('.field-error', form).forEach((element) => {
     element.textContent = '';
@@ -282,6 +366,10 @@ function clearFormErrors(form) {
   }
 }
 
+/**
+ * Pinta los errores por campo que devuelve la API (422).
+ * También marca el input como .invalid y enfoca el primero.
+ */
 function showFormErrors(form, errors) {
   clearFormErrors(form);
   let firstInvalid = null;
@@ -309,6 +397,7 @@ function showFormErrors(form, errors) {
   }
 }
 
+/** Mensaje de error general dentro del formulario. */
 function showFormAlert(form, message) {
   const alert = $('.form-alert', form);
 
@@ -320,6 +409,16 @@ function showFormAlert(form, message) {
   alert.classList.remove('hidden');
 }
 
+/*
+ * Manejo estándar de errores de formulario.
+ * - Si el error trae `errors` (422/409), los pinta por campo.
+ * - Siempre muestra un toast con el mensaje general.
+ * - En 409 recarga los catálogos porque el conflicto suele deberse a que
+ *   otra pestaña cambió los datos.
+ *
+ * Importante: esta función necesita un <form> real. Para acciones de fila
+ * (eliminar, por ejemplo) usar toast() directamente.
+ */
 function handleFormError(form, error) {
   if (error && error.errors) {
     showFormErrors(form, error.errors);
@@ -343,6 +442,10 @@ function handleFormError(form, error) {
   }
 }
 
+/**
+ * Deshabilita el botón y muestra un spinner mientras dura la petición.
+ * Guarda el HTML original para restaurarlo al terminar.
+ */
 function setButtonLoading(button, loading, label = 'Guardando…') {
   if (!button) {
     return;
@@ -361,6 +464,7 @@ function setButtonLoading(button, loading, label = 'Guardando…') {
   }
 }
 
+/** Actualiza el contador "123 / 2000" de los textarea. */
 function updateCharCount(textarea) {
   const form = textarea.closest('form');
 
@@ -375,6 +479,10 @@ function updateCharCount(textarea) {
   }
 }
 
+/**
+ * Validación local del cliente (espejo de ClienteService).
+ * Sirve para dar feedback inmediato; el backend vuelve a validar igual.
+ */
 function validateCliente(data) {
   const errors = {};
 
@@ -397,6 +505,7 @@ function validateCliente(data) {
   return errors;
 }
 
+/** Validación local del equipo (espejo de EquipoService). */
 function validateEquipo(data) {
   const errors = {};
 
@@ -423,6 +532,7 @@ function validateEquipo(data) {
   return errors;
 }
 
+/** Validación local de la orden (fecha no futura, descripción mínima). */
 function validateOrden(data) {
   const errors = {};
 
@@ -449,6 +559,7 @@ function validateOrden(data) {
 
 /* ============================== Diálogos ============================== */
 
+/** Abre un <dialog> nativo, con fallback para navegadores viejos. */
 function openDialog(dialog) {
   if (!dialog) {
     return;
@@ -463,6 +574,7 @@ function openDialog(dialog) {
   }
 }
 
+/** Cierra un <dialog> nativo, con fallback. */
 function closeDialog(dialog) {
   if (!dialog) {
     return;
@@ -475,6 +587,10 @@ function closeDialog(dialog) {
   }
 }
 
+/**
+ * Abre el modal de cliente en modo alta (sin argumento) o edición.
+ * Precarga los inputs con los datos del cliente recibido.
+ */
 function openClienteDialog(cliente = null) {
   const form = $('#cliente-form');
   form.reset();
@@ -492,6 +608,10 @@ function openClienteDialog(cliente = null) {
   window.setTimeout(() => $('#cliente-nombre').focus(), 60);
 }
 
+/**
+ * Abre el modal de equipo.
+ * Si todavía no hay clientes, avisa y redirige a Clientes.
+ */
 function openEquipoDialog(equipo = null) {
   if (state.catalogs.clientes.length === 0) {
     toast('Primero registrá al menos un cliente para poder cargar un equipo.', 'warning');
@@ -519,6 +639,11 @@ function openEquipoDialog(equipo = null) {
   window.setTimeout(() => $('#equipo-cliente').focus(), 60);
 }
 
+/**
+ * Abre el modal de nueva orden.
+ * @param {number|null} equipoId si viene, preselecciona ese equipo.
+ * Si el equipo ya tiene una orden abierta, no permite crear otra.
+ */
 function openOrdenDialog(equipoId = null) {
   if (state.catalogs.equipos.length === 0) {
     toast('Primero registrá al menos un equipo para poder crear una orden.', 'warning');
@@ -550,6 +675,11 @@ function openOrdenDialog(equipoId = null) {
   window.setTimeout(() => $('#orden-equipo').focus(), 60);
 }
 
+/**
+ * Abre el modal de gestión de una orden existente.
+ * Pide el detalle a la API (no usa la fila de la tabla) para tener siempre
+ * el estado actualizado. Si ya está finalizada, bloquea el select de estado.
+ */
 async function openGestionOrden(ordenId) {
   try {
     const orden = await api.get(`/ordenes/${ordenId}`);
@@ -598,6 +728,11 @@ async function openGestionOrden(ordenId) {
 
 /* ============================== Selects ============================== */
 
+/**
+ * Llena el select de equipos del modal de orden.
+ * Agrupa por cliente con <optgroup> y deshabilita los equipos que ya
+ * tienen una orden abierta.
+ */
 function fillOrdenEquipoSelect(selected = '') {
   const select = $('#orden-equipo');
   const groups = new Map();
@@ -633,6 +768,10 @@ function fillOrdenEquipoSelect(selected = '') {
   }
 }
 
+/**
+ * Refresca los <select> que dependen de los catálogos:
+ * el de cliente (modal de equipo) y el de equipos (modal de orden).
+ */
 function refreshSelects() {
   const clientes = state.catalogs.clientes;
   const clienteOptions = clientes
@@ -652,6 +791,7 @@ function refreshSelects() {
 
 /* ============================== Carga de datos ============================== */
 
+/** Comprueba que la API responda (GET /health) y actualiza el indicador. */
 async function checkConnection() {
   try {
     await api.get('/health');
@@ -663,6 +803,11 @@ async function checkConnection() {
   }
 }
 
+/**
+ * Carga los catálogos completos (clientes y equipos) para los <select>.
+ * Se llama al iniciar y después de cada alta/edición.
+ * @param {boolean} notify si true muestra un toast cuando falla.
+ */
 async function loadCatalogs(notify = true) {
   try {
     const [clientes, equipos] = await Promise.all([api.get('/clientes'), api.get('/equipos')]);
@@ -681,6 +826,7 @@ async function loadCatalogs(notify = true) {
   }
 }
 
+/** Carga las estadísticas y las últimas órdenes del panel. */
 async function loadPanel() {
   const requestId = ++state.seq.panel;
 
@@ -705,6 +851,13 @@ async function loadPanel() {
   }
 }
 
+/**
+ * Carga el listado de clientes aplicando el buscador.
+ *
+ * Patrón requestId: si el usuario escribe rápido se disparan varias
+ * peticiones; solo se aplica la respuesta de la última (las anteriores
+ * se descartan aunque lleguen después).
+ */
 async function loadClientes() {
   const requestId = ++state.seq.clientes;
   const search = $('#clientes-search').value.trim();
@@ -734,6 +887,10 @@ async function loadClientes() {
   }
 }
 
+/**
+ * Carga el listado de equipos.
+ * Si el buscador tiene texto, lo envía como ?search=.
+ */
 async function loadEquipos() {
   const requestId = ++state.seq.equipos;
   const search = $('#equipos-search').value.trim();
@@ -768,6 +925,12 @@ async function loadEquipos() {
   }
 }
 
+/**
+ * Carga el listado de órdenes con sus tres filtros:
+ *   search  -> texto libre (problema, diagnóstico, equipo, cliente)
+ *   estado  -> pendiente / en_proceso / finalizada
+ *   cliente -> nombre del cliente (LIKE parcial)
+ */
 async function loadOrdenes() {
   const requestId = ++state.seq.ordenes;
   const search = $('#ordenes-search').value.trim();
@@ -812,6 +975,10 @@ async function loadOrdenes() {
   }
 }
 
+/**
+ * Carga la vista pedida. Es el "switch" entre pantallas.
+ * Para agregar una vista nueva hay que sumar su ruta acá y en ROUTE_META.
+ */
 function loadRoute(route) {
   if (route === 'panel') {
     return loadPanel();
@@ -834,6 +1001,7 @@ function loadRoute(route) {
 
 /* ============================== Render ============================== */
 
+/** Dibuja las tarjetas, la tabla de órdenes recientes y el gráfico. */
 function renderPanel() {
   const stats = state.stats;
 
@@ -878,6 +1046,10 @@ function renderPanel() {
   renderDonut(stats);
 }
 
+/**
+ * Gráfico de torta con conic-gradient (sin librerías).
+ * Cada estado ocupa un segmento proporcional al total de órdenes.
+ */
 function renderDonut(stats) {
   const total = Number(stats.ordenes_total) || 0;
   const donut = $('#estado-donut');
@@ -915,6 +1087,15 @@ function renderDonut(stats) {
   }).join('');
 }
 
+/**
+ * Dibuja la tabla de clientes.
+ *
+ * Para agregar una acción por fila (por ejemplo "Eliminar"):
+ *   1. Sumar el <button ... data-action="eliminar-cliente" data-id="...">
+ *      dentro de .row-actions.
+ *   2. Escuchar ese data-action en bindEvents() (listener de #clientes-body).
+ *   3. Crear la función que llama a la API y recarga los datos.
+ */
 function renderClientes() {
   const clientes = state.clientes;
   const body = $('#clientes-body');
@@ -958,6 +1139,11 @@ function renderClientes() {
   }).join('');
 }
 
+/**
+ * Dibuja la tabla de equipos.
+ * La última columna muestra "Gestionar" si hay orden abierta o
+ * "Nueva orden" si el equipo está libre.
+ */
 function renderEquipos() {
   const equipos = state.equipos;
   const body = $('#equipos-body');
@@ -1004,6 +1190,7 @@ function renderEquipos() {
   }).join('');
 }
 
+/** Dibuja la tabla de órdenes con su badge de estado y diagnóstico resumido. */
 function renderOrdenes() {
   const ordenes = state.ordenes;
   const body = $('#ordenes-body');
@@ -1048,12 +1235,21 @@ function renderOrdenes() {
 
 /* ============================== Navegación ============================== */
 
+/**
+ * Lee la ruta desde el hash (#/clientes) y la valida contra ROUTE_META.
+ * Si no existe, devuelve 'panel'.
+ */
 function currentRoute() {
   const hash = window.location.hash.replace(/^#\/?/, '');
 
   return Object.prototype.hasOwnProperty.call(ROUTE_META, hash) ? hash : 'panel';
 }
 
+/**
+ * Cambia la vista visible según el hash:
+ * oculta todas las .view, muestra la activa, actualiza el título y los
+ * enlaces del menú, y dispara la carga de datos.
+ */
 function navigate() {
   const route = currentRoute();
   state.route = route;
@@ -1079,6 +1275,10 @@ function navigate() {
   loadRoute(route);
 }
 
+/**
+ * Navega a una ruta. Si ya estamos en ella, solo recarga los datos
+ * (evita un hashchange innecesario).
+ */
 function goToRoute(route) {
   if (currentRoute() === route) {
     loadRoute(route);
@@ -1088,11 +1288,13 @@ function goToRoute(route) {
   window.location.hash = `#/${route}`;
 }
 
+/** Abre/cierra el menú lateral en pantallas chicas. */
 function toggleSidebar() {
   $('#sidebar').classList.toggle('open');
   $('#sidebar-overlay').classList.toggle('visible', $('#sidebar').classList.contains('open'));
 }
 
+/** Cierra el menú lateral y su capa oscura. */
 function closeSidebar() {
   $('#sidebar').classList.remove('open');
   $('#sidebar-overlay').classList.remove('visible');
@@ -1100,6 +1302,11 @@ function closeSidebar() {
 
 /* ============================== Envíos ============================== */
 
+/**
+ * Alta/edición de cliente.
+ * Flujo: leer inputs -> validar local -> POST o PUT -> cerrar modal ->
+ * recargar catálogos y la vista actual.
+ */
 async function submitCliente(event) {
   event.preventDefault();
 
@@ -1140,6 +1347,10 @@ async function submitCliente(event) {
   }
 }
 
+/**
+ * Alta/edición de equipo.
+ * El cliente se envía como número (cliente_id) y el resto como texto.
+ */
 async function submitEquipo(event) {
   event.preventDefault();
 
@@ -1182,6 +1393,10 @@ async function submitEquipo(event) {
   }
 }
 
+/**
+ * Alta de orden.
+ * Al terminar redirige a Órdenes para que el usuario vea la orden creada.
+ */
 async function submitOrden(event) {
   event.preventDefault();
 
@@ -1217,6 +1432,13 @@ async function submitOrden(event) {
   }
 }
 
+/**
+ * Guarda cambios de una orden existente (diagnóstico y estado).
+ *
+ * Si la orden ya estaba finalizada, el select está deshabilitado y solo
+ * se envía el diagnóstico. En un 409 se vuelve a abrir el modal para
+ * mostrar el estado real (pudo cambiarlo otra pestaña).
+ */
 async function submitGestion(event) {
   event.preventDefault();
 
@@ -1274,14 +1496,23 @@ async function submitGestion(event) {
 
 /* ============================== Eventos ============================== */
 
+/**
+ * Registra todos los eventos de la interfaz. Se ejecuta una sola vez en init().
+ *
+ * Se usa delegación de eventos en los <tbody>: un único listener por tabla
+ * escucha los clicks de cualquier botón con data-action, incluso los que se
+ * crean después de un render.
+ */
 function bindEvents() {
   $('#menu-toggle').addEventListener('click', toggleSidebar);
   $('#sidebar-overlay').addEventListener('click', closeSidebar);
 
+  // Botones "Nuevo ..." de cada vista.
   $('#new-cliente-btn').addEventListener('click', () => openClienteDialog());
   $('#new-equipo-btn').addEventListener('click', () => openEquipoDialog());
   $('#new-orden-btn').addEventListener('click', () => openOrdenDialog());
 
+  // Botón "Actualizar" del encabezado: recarga catálogos y la vista actual.
   $('#refresh-btn').addEventListener('click', async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -1295,6 +1526,7 @@ function bindEvents() {
     }
   });
 
+  // Cierre de modales: botones con data-close-dialog y click en el fondo.
   $$('[data-close-dialog]').forEach((button) => {
     button.addEventListener('click', () => closeDialog(button.closest('dialog')));
   });
@@ -1307,6 +1539,7 @@ function bindEvents() {
     });
   });
 
+  // Buscadores: esperan 280 ms desde la última tecla (debounce).
   const clientesSearch = $('#clientes-search');
   clientesSearch.addEventListener('input', debounce(() => loadClientes(), 280));
 
@@ -1319,6 +1552,12 @@ function bindEvents() {
   $('#ordenes-estado-filter').addEventListener('change', () => loadOrdenes());
   $('#ordenes-cliente-filter').addEventListener('input', debounce(() => loadOrdenes(), 280));
 
+  /*
+   * Acciones de la tabla de clientes (delegación).
+   * data-action viene del botón; data-id, del registro de la fila.
+   * Para sumar "Eliminar": agregar el botón en renderClientes() y un
+   * bloque if (action === 'eliminar-cliente') acá.
+   */
   $('#clientes-body').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
 
@@ -1346,6 +1585,7 @@ function bindEvents() {
     }
   });
 
+  // Acciones de la tabla de equipos.
   $('#equipos-body').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
 
@@ -1373,6 +1613,7 @@ function bindEvents() {
     }
   });
 
+  // Acciones de la tabla de órdenes.
   $('#ordenes-body').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
 
@@ -1385,20 +1626,27 @@ function bindEvents() {
     }
   });
 
+  // Envío de los cuatro formularios (alta/edición de cada entidad).
   $('#cliente-form').addEventListener('submit', submitCliente);
   $('#equipo-form').addEventListener('submit', submitEquipo);
   $('#orden-form').addEventListener('submit', submitOrden);
   $('#gestion-form').addEventListener('submit', submitGestion);
 
+  // Contadores de caracteres de los textarea.
   $$('textarea[maxlength]').forEach((textarea) => {
     textarea.addEventListener('input', () => updateCharCount(textarea));
   });
 
+  // Navegación por hash: #/panel, #/clientes, #/equipos, #/ordenes.
   window.addEventListener('hashchange', navigate);
 }
 
 /* ============================== Inicio ============================== */
 
+/**
+ * Arranque de la aplicación.
+ * Orden: fecha -> eventos -> health check -> catálogos -> primera vista.
+ */
 async function init() {
   const today = new Intl.DateTimeFormat('es-AR', {
     weekday: 'long',

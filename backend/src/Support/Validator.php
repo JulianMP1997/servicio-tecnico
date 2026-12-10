@@ -13,6 +13,15 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Cada método agrega uno o más errores y devuelve la instancia para encadenar.
  * validate() lanza ValidationException (HTTP 422) si hay errores.
+ *
+ * Reglas disponibles:
+ *   required, string, email, phone, integer, in, date, exists, unique.
+ *
+ * Ejemplo:
+ *   (new Validator($data))
+ *       ->required('nombre', 'nombre')
+ *       ->string('nombre', 'nombre', 2, 120)
+ *       ->validate();
  */
 final class Validator
 {
@@ -24,6 +33,7 @@ final class Validator
     {
     }
 
+    /** Exige que el campo venga y no esté vacío. */
     public function required(string $field, string $label): self
     {
         $value = $this->value($field);
@@ -35,6 +45,10 @@ final class Validator
         return $this;
     }
 
+    /**
+     * Valida un string y su longitud. Si el campo no vino o está vacío,
+     * no hace nada (combinar con required cuando sea obligatorio).
+     */
     public function string(string $field, string $label, int $min = 1, int $max = 255): self
     {
         $value = $this->value($field);
@@ -156,6 +170,7 @@ final class Validator
     /**
      * @param class-string<Model> $modelClass
      */
+    /** Verifica que el valor exista en otra tabla (clave foránea). */
     public function exists(string $field, string $label, string $modelClass, string $column = 'id', ?string $message = null): self
     {
         $value = $this->value($field);
@@ -173,6 +188,10 @@ final class Validator
 
     /**
      * @param class-string<Model> $modelClass
+     */
+    /**
+     * Verifica que el valor no esté repetido en la tabla.
+     * En ediciones, pasar el id propio en $ignoreId para no chocar consigo mismo.
      */
     public function unique(
         string $field,

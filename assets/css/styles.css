@@ -1,9 +1,17 @@
 /* =====================================================================
    TechFix · Hoja de estilos principal
    Diseño responsive, sin dependencias externas.
+
+   Paleta:
+     --primary      naranja de marca (botones y acentos)
+     --amber        pendiente
+     --cyan         en_proceso
+     --emerald      finalizada
+   Los colores de estado se mantienen independientes de la marca.
    ===================================================================== */
 
 :root {
+  /* Fondo, superficies y texto */
   --bg: #f4f6fb;
   --surface: #ffffff;
   --surface-soft: #f8fafc;

@@ -8,6 +8,9 @@ use RuntimeException;
 
 /**
  * Excepción HTTP base. El front controller la transforma en una respuesta JSON.
+ *
+ * Las subclases (NotFoundException, ValidationException, ConflictException)
+ * solo fijan el código HTTP y, en algunos casos, los errores por campo.
  */
 class HttpException extends RuntimeException
 {

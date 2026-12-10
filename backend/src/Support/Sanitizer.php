@@ -10,9 +10,16 @@ use App\Exceptions\ValidationException;
  * Normaliza y limpia los datos recibidos antes de validarlos y persistirlos.
  *
  * La sanitización no reemplaza la validación: ambos pasos son obligatorios.
+ * Orden recomendado en cada alta/edición:
+ *   1. Sanitizer::map()   -> limpiar
+ *   2. new Validator()    -> validar reglas
+ *   3. Modelo::create()   -> guardar
  */
 final class Sanitizer
 {
+    /**
+     * Texto de una línea: quita HTML, caracteres de control y espacios extra.
+     */
     public static function text(mixed $value): ?string
     {
         if (!is_scalar($value)) {
@@ -44,6 +51,7 @@ final class Sanitizer
         return trim($value);
     }
 
+    /** Email en minúsculas (evita duplicados por mayúsculas). */
     public static function email(mixed $value): ?string
     {
         $value = self::text($value);
@@ -51,6 +59,7 @@ final class Sanitizer
         return $value === null ? null : mb_strtolower($value);
     }
 
+    /** Teléfono: conserva solo dígitos, +, paréntesis, guiones y espacios. */
     public static function phone(mixed $value): ?string
     {
         $value = self::text($value);
@@ -66,6 +75,7 @@ final class Sanitizer
         return trim($value);
     }
 
+    /** Fecha en formato AAAA-MM-DD (descarta cualquier hora). */
     public static function date(mixed $value): ?string
     {
         $value = self::text($value);
@@ -73,6 +83,7 @@ final class Sanitizer
         return $value === null ? null : substr($value, 0, 10);
     }
 
+    /** Entero válido o null (no acepta booleanos ni arreglos). */
     public static function integer(mixed $value): ?int
     {
         if ($value === null || $value === '' || is_bool($value) || is_array($value)) {
@@ -86,6 +97,14 @@ final class Sanitizer
 
     /**
      * Sanitiza un arreglo de datos según un mapa de campos => tipo.
+     *
+     * Tipos disponibles: 'text' (por defecto), 'multiline', 'email',
+     * 'phone', 'date' e 'integer'. Los campos que no vienen en $data
+     * se omiten, lo que permite usarlo tanto en altas como en ediciones
+     * parciales.
+     *
+     * Ejemplo:
+     *   Sanitizer::map($input, ['nombre' => 'text', 'email' => 'email'])
      *
      * @param array<string, mixed> $data
      * @param array<string, string> $map

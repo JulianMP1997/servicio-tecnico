@@ -9,6 +9,9 @@ use App\Exceptions\NotFoundException;
 
 /**
  * Router mínimo con soporte para parámetros dinámicos: /ordenes/{id}
+ *
+ * No usa un framework: recorre las rutas registradas, compara método y
+ * patrón, y ejecuta el handler pasándole la Request y los parámetros.
  */
 final class Router
 {
@@ -40,6 +43,10 @@ final class Router
         $this->add('DELETE', $path, $handler);
     }
 
+    /**
+     * Convierte /clientes/{id} en una expresión regular con grupo nombrado.
+     * Ejemplo: /clientes/{id} -> #^/clientes/(?P<id>[^/]+)$#
+     */
     private function add(string $method, string $path, mixed $handler): void
     {
         $pattern = preg_replace_callback(
@@ -55,6 +62,10 @@ final class Router
         ];
     }
 
+    /**
+     * Resuelve la ruta y ejecuta el handler.
+     * Si la ruta existe pero el método no, responde 405; si no existe, 404.
+     */
     public function dispatch(Request $request): void
     {
         $method = $request->method();
@@ -80,6 +91,7 @@ final class Router
             $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
             $handler = $route['handler'];
 
+            // El handler puede ser una closure o [Clase::class, 'metodo'].
             if (is_array($handler) && is_string($handler[0])) {
                 $handler = [new $handler[0](), $handler[1]];
             }

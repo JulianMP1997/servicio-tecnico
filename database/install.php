@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/**
+/*
  * Instalador de la base de datos.
  *
  * Uso (desde la raíz del proyecto):
@@ -12,9 +12,13 @@ declare(strict_types=1);
  *   --fresh  Elimina y vuelve a crear la base de datos.
  *   --seed   Carga datos de demostración.
  *   --force  Vuelve a cargar el seed aunque ya existan datos.
+ *
+ * Este script es idempotente: si la base ya existe, no la borra salvo que
+ * se indique --fresh. Las tablas se crean con CREATE TABLE IF NOT EXISTS.
  */
 
 if (PHP_SAPI !== 'cli') {
+    // Por seguridad, el instalador no debe poder ejecutarse desde el navegador.
     http_response_code(403);
     exit('Este script solo puede ejecutarse desde la línea de comandos.');
 }
@@ -36,11 +40,13 @@ $database = $_ENV['DB_DATABASE'] ?? 'servicio_tecnico_db';
 $username = $_ENV['DB_USERNAME'] ?? 'root';
 $password = $_ENV['DB_PASSWORD'] ?? '';
 
+// El nombre de la base se interpola en SQL, así que se valida estrictamente.
 if (!preg_match('/^[A-Za-z0-9_]+$/', $database)) {
     exit("Nombre de base de datos inválido: {$database}\n");
 }
 
 try {
+    // Primera conexión sin base seleccionada (para poder crearla).
     $server = new PDO(
         "mysql:host={$host};port={$port};charset=utf8mb4",
         $username,
@@ -74,6 +80,7 @@ try {
     }
 
     // Se quitan los comentarios de línea para poder dividir por punto y coma.
+    // (Los CREATE TABLE no llevan ; dentro, así que el split es seguro.)
     $schema = preg_replace('/^\s*--.*$/m', '', $schema) ?? $schema;
     $statements = preg_split('/;\s*(?:\r?\n|$)/', $schema) ?: [];
 
@@ -87,7 +94,11 @@ try {
         $pdo->exec($statement);
     }
 
-    // Trigger de respaldo para la regla 3 (una orden finalizada es terminal).
+    /*
+     * Trigger de respaldo para la regla 3 (una orden finalizada es terminal).
+     * Se crea aparte del schema.sql porque necesita DELIMITER, que el
+     * instalador no interpreta. Acá se ejecuta como una sola sentencia.
+     */
     $pdo->exec('DROP TRIGGER IF EXISTS trg_orden_finalizada_no_reabrir');
     $pdo->exec(
         "CREATE TRIGGER trg_orden_finalizada_no_reabrir

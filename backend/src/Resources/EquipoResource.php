@@ -6,10 +6,23 @@ namespace App\Resources;
 
 use App\Models\Equipo;
 
+/**
+ * Transforma un modelo Equipo en la respuesta de la API.
+ *
+ * Incluye:
+ *   - datos propios del equipo,
+ *   - el cliente resumido,
+ *   - la orden abierta (si existe),
+ *   - el total de órdenes.
+ */
 final class EquipoResource
 {
+    /**
+     * @param bool $withOrdenes true incluye el historial completo de órdenes.
+     */
     public static function make(Equipo $equipo, bool $withOrdenes = false): array
     {
+        // La relación debe venir precargada con with('ordenAbierta').
         $abierta = $equipo->relationLoaded('ordenAbierta') ? $equipo->ordenAbierta : null;
 
         $data = [

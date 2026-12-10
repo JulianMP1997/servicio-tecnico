@@ -16,9 +16,27 @@ use App\Support\Validator;
 use Illuminate\Database\Capsule\Manager as DB;
 use Illuminate\Database\QueryException;
 
+/**
+ * Reglas de negocio de las órdenes de reparación.
+ *
+ * Reglas principales (se validan acá y se refuerzan en la base):
+ *
+ *   1. Un equipo no puede tener dos órdenes abiertas a la vez.
+ *      (índice único parcial en la base + transacción con lock).
+ *   2. Una orden nueva no puede crearse directamente como finalizada.
+ *   3. Una orden finalizada es terminal: no puede volver a pendiente
+ *      ni a en_proceso. Además, se guarda fecha_finalizacion.
+ *
+ * Capas de la regla 3:
+ *   - OrdenService::update()  (mensaje amigable)
+ *   - OrdenReparacion::booted() (protege aunque se guarde desde otro lado)
+ *   - Trigger de MySQL (protege aunque se edite por SQL)
+ */
 final class OrdenService
 {
     /**
+     * Listado de órdenes con filtros combinables.
+     *
      * @param array<string, mixed> $filters
      * @return array<int, array<string, mixed>>
      */
@@ -30,6 +48,7 @@ final class OrdenService
         $clienteTexto = Sanitizer::text($filters['cliente'] ?? null);
         $soloAbiertas = (string) ($filters['abiertas'] ?? '') === '1';
 
+        // Un estado desconocido en el query string es un error del cliente.
         if ($estado !== null && $estado !== '' && !EstadoOrden::isValid($estado)) {
             throw new ValidationException([
                 'estado' => ['El estado indicado no es válido. Valores permitidos: ' . implode(', ', EstadoOrden::TODOS) . '.'],
@@ -46,12 +65,15 @@ final class OrdenService
             $query->abiertas();
         }
 
+        // Filtro por id de cliente (compatibilidad con el parámetro viejo).
         if ($clienteId !== null) {
             $query->whereHas('equipo', function ($equipo) use ($clienteId): void {
                 $equipo->where('cliente_id', $clienteId);
             });
         }
 
+        // Filtro por texto del nombre del cliente (lo que usa la barra de
+        // búsqueda de Órdenes). Es LIKE parcial, sin distinguir mayúsculas.
         if ($clienteTexto !== null && $clienteTexto !== '') {
             $query->whereHas('equipo', function ($equipo) use ($clienteTexto): void {
                 $equipo->whereHas('cliente', function ($cliente) use ($clienteTexto): void {
@@ -60,6 +82,7 @@ final class OrdenService
             });
         }
 
+        // Búsqueda libre: problema, diagnóstico, equipo o cliente.
         if ($search !== null && $search !== '') {
             $like = '%' . $search . '%';
             $query->where(function ($q) use ($like): void {
@@ -85,6 +108,7 @@ final class OrdenService
             ->all();
     }
 
+    /** Detalle de una orden con su equipo y cliente. */
     public function find(int $id): array
     {
         $orden = OrdenReparacion::query()
@@ -98,6 +122,14 @@ final class OrdenService
         return OrdenResource::make($orden);
     }
 
+    /**
+     * Alta de orden.
+     *
+     * Reglas:
+     *   - estado inicial pendiente si no se indica;
+     *   - no se puede crear ya finalizada;
+     *   - el equipo no puede tener otra orden abierta.
+     */
     public function create(array $input): array
     {
         $data = Sanitizer::map($input, [
@@ -131,6 +163,7 @@ final class OrdenService
         $validator->validate();
 
         if ($data['estado'] === EstadoOrden::FINALIZADA) {
+            // Una orden debe pasar por el flujo; no se puede "nacer" cerrada.
             throw new ValidationException([
                 'estado' => ['Una orden nueva no puede crearse directamente como finalizada.'],
             ]);
@@ -140,6 +173,12 @@ final class OrdenService
             $data['diagnostico'] = null;
         }
 
+        /*
+         * Transacción + lockForUpdate:
+         * si dos usuarios intentan crear una orden para el mismo equipo al
+         * mismo tiempo, la segunda espera y luego ve la orden de la primera.
+         * Sin esto, ambas podrían pasar la validación y duplicar la abierta.
+         */
         try {
             $orden = DB::transaction(function () use ($data): OrdenReparacion {
                 // Bloquea el equipo para serializar creaciones concurrentes.
@@ -172,7 +211,8 @@ final class OrdenService
                 ]);
             });
         } catch (QueryException $e) {
-            // Salvaguarda final ante una carrera entre dos peticiones.
+            // Salvaguarda final ante una carrera entre dos peticiones:
+            // el índice único de la base rechaza la segunda orden abierta.
             if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
                 throw new ConflictException(
                     'El equipo ya tiene una orden de reparación abierta.',
@@ -186,6 +226,17 @@ final class OrdenService
         return $this->find($orden->id);
     }
 
+    /**
+     * Actualiza diagnóstico y/o estado.
+     *
+     * Transiciones permitidas:
+     *   pendiente  -> en_proceso | finalizada
+     *   en_proceso -> pendiente  | finalizada
+     *   finalizada -> (no se puede reabrir; solo corregir diagnóstico)
+     *
+     * Al finalizar se completa fecha_finalizacion; al reabrir (solo si no
+     * estaba finalizada) se limpia.
+     */
     public function update(int $id, array $input): array
     {
         $data = Sanitizer::map($input, [
@@ -210,6 +261,7 @@ final class OrdenService
         $validator->validate();
 
         DB::transaction(function () use ($id, $data): void {
+            // Bloquea la fila para que dos ediciones simultáneas no se pisen.
             $orden = OrdenReparacion::query()->lockForUpdate()->find($id);
 
             if ($orden === null) {
@@ -221,6 +273,7 @@ final class OrdenService
             if (array_key_exists('estado', $data)) {
                 $estadoNuevo = $data['estado'];
 
+                // Regla 3: una orden finalizada es terminal.
                 if ($estadoAnterior === EstadoOrden::FINALIZADA && $estadoNuevo !== EstadoOrden::FINALIZADA) {
                     throw new ConflictException(
                         'Una orden finalizada no puede volver a un estado abierto.',
@@ -228,10 +281,12 @@ final class OrdenService
                     );
                 }
 
+                // Se sella la fecha solo en la transición hacia finalizada.
                 if ($estadoNuevo === EstadoOrden::FINALIZADA && $estadoAnterior !== EstadoOrden::FINALIZADA) {
                     $data['fecha_finalizacion'] = date('Y-m-d H:i:s');
                 }
 
+                // Si vuelve a un estado abierto (no era finalizada), se limpia.
                 if ($estadoNuevo !== EstadoOrden::FINALIZADA) {
                     $data['fecha_finalizacion'] = null;
                 }

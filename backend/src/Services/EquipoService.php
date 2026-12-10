@@ -15,20 +15,36 @@ use App\Support\Sanitizer;
 use App\Support\Validator;
 use Illuminate\Database\QueryException;
 
+/**
+ * Reglas de negocio de equipos.
+ *
+ * Puntos clave:
+ *   - El cliente indicado debe existir (exists).
+ *   - El número de serie es único.
+ *   - No se puede borrar un equipo con órdenes asociadas.
+ *
+ * Filtros del listado:
+ *   search      -> tipo, marca, modelo, serie o datos del cliente.
+ *   cliente_id  -> equipos de un cliente puntual.
+ *   disponible  -> solo equipos sin orden abierta (disponible=1).
+ */
 final class EquipoService
 {
     /**
+     * Listado de equipos con cliente y orden abierta precargados.
+     *
      * @param array<string, mixed> $filters
      * @return array<int, array<string, mixed>>
      */
     public function all(array $filters = []): array
     {
+        // Sanitizar los filtros evita inyección y valores raros.
         $search = Sanitizer::text($filters['search'] ?? null);
         $clienteId = Sanitizer::integer($filters['cliente_id'] ?? null);
         $disponible = (string) ($filters['disponible'] ?? '') === '1';
 
         $query = Equipo::query()
-            ->with(['cliente', 'ordenAbierta'])
+            ->with(['cliente', 'ordenAbierta']) // evita consultas N+1
             ->withCount('ordenes');
 
         if ($clienteId !== null) {
@@ -50,6 +66,7 @@ final class EquipoService
         }
 
         if ($disponible) {
+            // Equipos que NO tienen ninguna orden en estado abierto.
             $query->whereDoesntHave('ordenes', function ($orden): void {
                 $orden->whereIn('estado', EstadoOrden::ABIERTOS);
             });
@@ -63,6 +80,7 @@ final class EquipoService
             ->all();
     }
 
+    /** Detalle del equipo con cliente, orden abierta e historial completo. */
     public function find(int $id): array
     {
         $equipo = Equipo::query()
@@ -83,6 +101,10 @@ final class EquipoService
         return EquipoResource::make($equipo, true);
     }
 
+    /**
+     * Alta de equipo.
+     * Valida que el cliente exista y que el número de serie no esté repetido.
+     */
     public function create(array $input): array
     {
         $data = Sanitizer::map($input, [
@@ -129,6 +151,10 @@ final class EquipoService
         return $this->find($equipo->id);
     }
 
+    /**
+     * Edición parcial: solo valida los campos presentes.
+     * El unique de numero_serie excluye el id propio ($id).
+     */
     public function update(int $id, array $input): array
     {
         $equipo = Equipo::query()->find($id);
@@ -199,6 +225,13 @@ final class EquipoService
         return $this->find($equipo->id);
     }
 
+    /**
+     * Baja de equipo.
+     *
+     * Regla de negocio: si el equipo tiene órdenes, no se borra.
+     * Se conserva el historial de reparaciones y además lo impide la FK
+     * ON DELETE RESTRICT de ordenes_reparacion.equipo_id.
+     */
     public function delete(int $id): void
     {
         $equipo = Equipo::query()->find($id);
@@ -217,6 +250,7 @@ final class EquipoService
         $equipo->delete();
     }
 
+    /** Código MySQL de número de serie duplicado. */
     private function isDuplicate(QueryException $e): bool
     {
         return (int) ($e->errorInfo[1] ?? 0) === 1062;

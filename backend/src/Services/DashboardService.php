@@ -10,10 +10,18 @@ use App\Models\OrdenReparacion;
 use App\Resources\OrdenResource;
 use App\Support\EstadoOrden;
 
+/**
+ * Estadísticas del panel general.
+ *
+ * No recibe filtros: siempre devuelve los totales globales y las últimas
+ * órdenes. Si se agrega una tarjeta nueva, se suma acá y en renderPanel()
+ * del frontend.
+ */
 final class DashboardService
 {
     public function resumen(): array
     {
+        // Una sola consulta agrupada en vez de tres COUNT separados.
         $conteoPorEstado = OrdenReparacion::query()
             ->selectRaw('estado, COUNT(*) as total')
             ->groupBy('estado')

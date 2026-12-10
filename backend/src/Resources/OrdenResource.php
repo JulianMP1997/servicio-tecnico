@@ -7,10 +7,17 @@ namespace App\Resources;
 use App\Models\OrdenReparacion;
 use App\Support\EstadoOrden;
 
+/**
+ * Transforma una orden de reparación en la respuesta de la API.
+ *
+ * make()    -> orden completa (listado y detalle).
+ * summary() -> versión corta para anidar dentro de un equipo.
+ */
 final class OrdenResource
 {
     public static function make(OrdenReparacion $orden): array
     {
+        // Se usan las relaciones ya cargadas para evitar consultas extra (N+1).
         $equipo = $orden->relationLoaded('equipo') ? $orden->equipo : null;
         $cliente = $equipo?->relationLoaded('cliente') ? $equipo->cliente : null;
 
@@ -37,6 +44,7 @@ final class OrdenResource
         ];
     }
 
+    /** Datos mínimos para mostrar la orden dentro de otra entidad. */
     public static function summary(OrdenReparacion $orden): array
     {
         return [

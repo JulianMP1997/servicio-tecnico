@@ -8,6 +8,9 @@ use App\Exceptions\HttpException;
 
 /**
  * Encapsula la lectura de la petición HTTP (query string y cuerpo JSON).
+ *
+ * El controlador nunca toca $_GET/$_POST/$_SERVER de forma directa: pide
+ * los datos a través de esta clase. Así la lectura queda centralizada.
  */
 final class Request
 {
@@ -19,11 +22,13 @@ final class Request
     ) {
     }
 
+    /** Toma los datos reales de la petición (se llama una vez en api/index.php). */
     public static function capture(): self
     {
         return new self($_GET, $_SERVER);
     }
 
+    /** Método HTTP en mayúsculas: GET, POST, PUT, PATCH, DELETE. */
     public function method(): string
     {
         return strtoupper($this->server['REQUEST_METHOD'] ?? 'GET');
@@ -31,6 +36,10 @@ final class Request
 
     /**
      * Devuelve la ruta sin la carpeta del proyecto ni el prefijo /api.
+     *
+     * Ejemplos:
+     *   /servicio-tecnico/api/clientes/5  ->  /clientes/5
+     *   /api/ordenes                      ->  /ordenes
      */
     public function path(): string
     {
@@ -54,11 +63,13 @@ final class Request
         return $uri === '/' ? '/' : rtrim($uri, '/');
     }
 
+    /** Parámetro del query string (?search=..., ?estado=...). */
     public function query(string $key, mixed $default = null): mixed
     {
         return $this->query[$key] ?? $default;
     }
 
+    /** Campo del cuerpo JSON enviado en la petición. */
     public function input(string $key, mixed $default = null): mixed
     {
         $body = $this->body();
@@ -66,6 +77,7 @@ final class Request
         return array_key_exists($key, $body) ? $body[$key] : $default;
     }
 
+    /** Indica si el cuerpo trae la clave indicada. */
     public function has(string $key): bool
     {
         return array_key_exists($key, $this->body());
@@ -79,6 +91,7 @@ final class Request
         return $this->body();
     }
 
+    /** Lee un encabezado HTTP (por ejemplo 'Content-Type'). */
     public function header(string $name): ?string
     {
         $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
@@ -87,6 +100,9 @@ final class Request
     }
 
     /**
+     * Lee y decodifica el cuerpo una sola vez; luego lo cachea.
+     * Acepta JSON (lo normal) y, como respaldo, formularios tradicionales.
+     *
      * @return array<string, mixed>
      */
     private function body(): array

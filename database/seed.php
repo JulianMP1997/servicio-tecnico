@@ -9,6 +9,11 @@ use App\Support\EstadoOrden;
 
 /**
  * Carga datos de demostración. Se invoca desde database/install.php.
+ *
+ * Usa los modelos (no SQL suelto), así respeta $fillable y los eventos.
+ * El orden importa por las claves foráneas:
+ *   primero se borran órdenes, después equipos y por último clientes;
+ *   al crear, al revés.
  */
 function cargarDatosDemo(bool $force = false): void
 {
@@ -21,11 +26,13 @@ function cargarDatosDemo(bool $force = false): void
             return;
         }
 
+        // Borrado en orden inverso a las dependencias (FK).
         OrdenReparacion::query()->delete();
         Equipo::query()->delete();
         Cliente::query()->delete();
     }
 
+    // --- Clientes de ejemplo -------------------------------------------------
     $maria = Cliente::create([
         'nombre' => 'María González',
         'email' => 'maria.gonzalez@example.com',
@@ -56,6 +63,7 @@ function cargarDatosDemo(bool $force = false): void
         'telefono' => '+54 11 5555-5678',
     ]);
 
+    // --- Equipos de ejemplo --------------------------------------------------
     $notebook = Equipo::create([
         'cliente_id' => $maria->id,
         'tipo' => 'Notebook',
@@ -104,6 +112,11 @@ function cargarDatosDemo(bool $force = false): void
         'numero_serie' => 'SON-PS5-004512',
     ]);
 
+    /*
+     * --- Órdenes de ejemplo -------------------------------------------------
+     * Hay órdenes en los tres estados. Las finalizadas incluyen
+     * fecha_finalizacion; las abiertas, no.
+     */
     OrdenReparacion::create([
         'equipo_id' => $notebook->id,
         'fecha_ingreso' => date('Y-m-d', strtotime('-2 days')),
