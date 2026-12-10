@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS clientes (
     nombre VARCHAR(120) NOT NULL,
     email VARCHAR(150) NOT NULL,
     telefono VARCHAR(30) NOT NULL,
-    direccion VARCHAR(255) NOT NULL,
     created_at DATETIME NULL,
     updated_at DATETIME NULL,
     PRIMARY KEY (id),
